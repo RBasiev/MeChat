@@ -64,5 +64,7 @@ extension ViewController: UITableViewDelegate {
 
 	func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
 		tableView.deselectRow(at: indexPath, animated: true)
+		let chatViewController = ChatViewController(chat: chats[indexPath.row])
+		navigationController?.pushViewController(chatViewController, animated: true)
 	}
 }
