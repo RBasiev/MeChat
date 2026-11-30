@@ -1,34 +1,9 @@
 //
-//  Contact.swift
+//  ContactDirectory.swift
 //  MeChat
 //
 
 import UIKit
-
-/// A MeChat user that can be chatted with.
-struct Contact: Hashable {
-	let name: String
-	let phoneNumber: String
-	let avatarColor: UIColor
-
-	var initials: String { name.initials }
-}
-
-extension String {
-	/// "Anna Smirnova" → "AS".
-	var initials: String {
-		split(separator: " ")
-			.prefix(2)
-			.compactMap { $0.first.map(String.init) }
-			.joined()
-			.uppercased()
-	}
-
-	/// Only the digits of a phone number, used to compare numbers written in different formats.
-	var phoneDigits: String {
-		filter(\.isNumber)
-	}
-}
 
 /// Looks up which phone numbers belong to MeChat users.
 protocol ContactDirectory {
