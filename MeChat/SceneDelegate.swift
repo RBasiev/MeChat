@@ -17,6 +17,27 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 		// If using a storyboard, the `window` property will automatically be initialized and attached to the scene.
 		// This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
 		guard let _ = (scene as? UIWindowScene) else { return }
+
+		// The storyboard has already set the chat list as root. Replace it until the user signs in.
+		if !UserStore.shared.isAuthorized {
+			showAuthorization()
+		}
+	}
+
+	private func showAuthorization() {
+		let authorizationViewController = AuthorizationViewController()
+		authorizationViewController.onAuthorized = { [weak self] _ in
+			self?.showChatList()
+		}
+		window?.rootViewController = UINavigationController(rootViewController: authorizationViewController)
+	}
+
+	private func showChatList() {
+		guard let window else { return }
+		let chatList = UIStoryboard(name: "Main", bundle: nil).instantiateInitialViewController()
+		UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
+			window.rootViewController = chatList
+		}
 	}
 
 	func sceneDidDisconnect(_ scene: UIScene) {
