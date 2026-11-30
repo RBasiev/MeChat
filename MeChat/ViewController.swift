@@ -24,7 +24,43 @@ class ViewController: UIViewController {
 		super.viewDidLoad()
 		title = "Chats"
 		view.backgroundColor = .systemBackground
+		navigationItem.rightBarButtonItem = UIBarButtonItem(
+			image: UIImage(systemName: "square.and.pencil"),
+			primaryAction: UIAction { [weak self] _ in self?.showNewChat() }
+		)
+		navigationItem.rightBarButtonItem?.accessibilityLabel = String(localized: "New Chat")
 		setupTableView()
+	}
+
+	private func showNewChat() {
+		let newChat = NewChatViewController()
+		newChat.onSelect = { [weak self] contact in
+			self?.dismiss(animated: true) {
+				self?.openChat(with: contact)
+			}
+		}
+		let navigation = UINavigationController(rootViewController: newChat)
+		navigation.sheetPresentationController?.detents = [.large()]
+		present(navigation, animated: true)
+	}
+
+	/// Opens the existing chat with the contact, or starts a new one at the top of the list.
+	private func openChat(with contact: Contact) {
+		if let index = chats.firstIndex(where: { $0.phoneNumber?.phoneDigits == contact.phoneNumber.phoneDigits }) {
+			navigationController?.pushViewController(ChatViewController(chat: chats[index]), animated: true)
+			return
+		}
+
+		let chat = ChatItem(
+			title: contact.name,
+			subtitle: String(localized: "No messages yet"),
+			date: Date(),
+			avatarColor: contact.avatarColor,
+			phoneNumber: contact.phoneNumber
+		)
+		chats.insert(chat, at: 0)
+		tableView.insertRows(at: [IndexPath(row: 0, section: 0)], with: .automatic)
+		navigationController?.pushViewController(ChatViewController(chat: chat, messages: []), animated: true)
 	}
 
 	private func setupTableView() {

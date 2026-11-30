@@ -16,22 +16,7 @@ final class ChatItemCell: UITableViewCell {
 		static let spacing: CGFloat = 12
 	}
 
-	private let avatarView: UIView = {
-		let view = UIView()
-		view.translatesAutoresizingMaskIntoConstraints = false
-		view.layer.cornerRadius = Layout.avatarSize / 2
-		view.clipsToBounds = true
-		return view
-	}()
-
-	private let initialsLabel: UILabel = {
-		let label = UILabel()
-		label.translatesAutoresizingMaskIntoConstraints = false
-		label.font = .systemFont(ofSize: 20, weight: .semibold)
-		label.textColor = .white
-		label.textAlignment = .center
-		return label
-	}()
+	private let avatarView = AvatarView(size: Layout.avatarSize)
 
 	private let titleLabel: UILabel = {
 		let label = UILabel()
@@ -78,19 +63,16 @@ final class ChatItemCell: UITableViewCell {
 		titleLabel.text = nil
 		subtitleLabel.text = nil
 		timeLabel.text = nil
-		initialsLabel.text = nil
 	}
 
 	func configure(with item: ChatItem) {
 		titleLabel.text = item.title
 		subtitleLabel.text = item.subtitle
 		timeLabel.text = Self.formattedTime(for: item.date)
-		initialsLabel.text = item.initials
-		avatarView.backgroundColor = item.avatarColor
+		avatarView.configure(initials: item.initials, color: item.avatarColor)
 	}
 
 	private func setupLayout() {
-		avatarView.addSubview(initialsLabel)
 		contentView.addSubview(avatarView)
 		contentView.addSubview(titleLabel)
 		contentView.addSubview(timeLabel)
@@ -99,13 +81,8 @@ final class ChatItemCell: UITableViewCell {
 		NSLayoutConstraint.activate([
 			avatarView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Layout.horizontalInset),
 			avatarView.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-			avatarView.widthAnchor.constraint(equalToConstant: Layout.avatarSize),
-			avatarView.heightAnchor.constraint(equalToConstant: Layout.avatarSize),
 			avatarView.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: Layout.verticalInset),
 			avatarView.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -Layout.verticalInset),
-
-			initialsLabel.centerXAnchor.constraint(equalTo: avatarView.centerXAnchor),
-			initialsLabel.centerYAnchor.constraint(equalTo: avatarView.centerYAnchor),
 
 			titleLabel.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Layout.verticalInset),
 			titleLabel.leadingAnchor.constraint(equalTo: avatarView.trailingAnchor, constant: Layout.spacing),
