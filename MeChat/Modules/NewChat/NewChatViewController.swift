@@ -17,6 +17,7 @@ final class NewChatViewController: UIViewController {
 	}
 
 	private let directory: ContactDirectory
+	private let store: LocalStore
 	private var allContacts: [Contact] = []
 	private var results: [Contact] = []
 	private var query = ""
@@ -41,8 +42,9 @@ final class NewChatViewController: UIViewController {
 		return controller
 	}()
 
-	init(directory: ContactDirectory = XanoContactDirectory()) {
+	init(directory: ContactDirectory = XanoContactDirectory(), store: LocalStore = .shared) {
 		self.directory = directory
+		self.store = store
 		super.init(nibName: nil, bundle: nil)
 	}
 
@@ -83,10 +85,20 @@ final class NewChatViewController: UIViewController {
 		isLoading = true
 		loadError = nil
 		tableView.reloadData()
+		let store = store
 		Task {
+			// Saved contacts (read off the main thread) show while the list is refreshed.
+			let cached = await store.contacts()
+			if allContacts.isEmpty, !cached.isEmpty {
+				allContacts = cached
+				filter(query)
+			}
 			do {
-				allContacts = try await directory.registeredContacts()
+				let contacts = try await directory.registeredContacts()
+				allContacts = contacts
+				Task { await store.replaceContacts(contacts) }
 			} catch {
+				// With cached contacts the list stays usable; the error only shows when it is empty.
 				loadError = error
 			}
 			isLoading = false

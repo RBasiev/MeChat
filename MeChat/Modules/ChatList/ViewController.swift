@@ -10,10 +10,12 @@ import UIKit
 class ViewController: UIViewController {
 
 	private let chatService: ChatService
+	private let store: LocalStore
 	private var chats: [ChatItem] = []
 	private var loadTask: Task<Void, Never>?
 	/// Set after the first successful load, so the empty state isn't shown before data arrives.
 	private var hasLoaded = false
+	private var didLoadCache = false
 	/// Prevents a second "open chat" request while one is in flight.
 	private var isOpeningChat = false
 
@@ -49,14 +51,16 @@ class ViewController: UIViewController {
 		return tableView
 	}()
 
-	init(chatService: ChatService = .shared) {
+	init(chatService: ChatService = .shared, store: LocalStore = .shared) {
 		self.chatService = chatService
+		self.store = store
 		super.init(nibName: nil, bundle: nil)
 	}
 
 	/// Created by Main.storyboard.
 	required init?(coder: NSCoder) {
 		self.chatService = .shared
+		self.store = .shared
 		super.init(coder: coder)
 	}
 
@@ -77,7 +81,6 @@ class ViewController: UIViewController {
 		definesPresentationContext = true
 
 		setupTableView()
-		applySearch()
 	}
 
 	override func viewWillAppear(_ animated: Bool) {
@@ -92,10 +95,13 @@ class ViewController: UIViewController {
 		loadTask?.cancel()
 		loadTask = Task { [weak self] in
 			guard let self else { return }
+			await showCachedChats()
 			do {
 				let chats = try await chatService.chats()
 				guard !Task.isCancelled else { return }
 				self.chats = chats
+				let store = store
+				Task { await store.replaceChats(chats) }
 				hasLoaded = true
 				applySearch()
 			} catch is CancellationError {
@@ -106,6 +112,18 @@ class ViewController: UIViewController {
 			}
 			tableView.refreshControl?.endRefreshing()
 		}
+	}
+
+	/// Shows the saved list (read off the main thread) until the server answers.
+	private func showCachedChats() async {
+		guard !didLoadCache else { return }
+		didLoadCache = true
+		let cached = await store.chats()
+		// The server's list may have arrived first; it wins.
+		guard !hasLoaded, !cached.isEmpty else { return }
+		chats = cached
+		hasLoaded = true
+		applySearch()
 	}
 
 	private func showStatus(_ text: String?) {
@@ -159,6 +177,8 @@ class ViewController: UIViewController {
 			defer { isOpeningChat = false }
 			do {
 				let chat = try await chatService.openChat(with: contact)
+				let store = store
+				Task { await store.saveChat(chat) }
 				if !chats.contains(where: { $0.id == chat.id }) {
 					chats.insert(chat, at: 0)
 					applySearch()

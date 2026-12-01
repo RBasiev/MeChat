@@ -6,13 +6,13 @@
 import UIKit
 
 /// A MeChat user that can be chatted with.
-struct Contact: Hashable {
+nonisolated struct Contact: Hashable, Sendable {
 	let userId: Int
 	let name: String
 	let phoneNumber: String
 
-	var initials: String { name.initials }
-	var avatarColor: UIColor { .avatarColor(for: userId) }
+	@MainActor var initials: String { name.initials }
+	@MainActor var avatarColor: UIColor { .avatarColor(for: userId) }
 }
 
 extension Contact {

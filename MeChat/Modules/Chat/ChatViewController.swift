@@ -13,10 +13,13 @@ final class ChatViewController: UIViewController {
 
 	private let chat: ChatItem
 	private let chatService: ChatService
+	private let store: LocalStore
 	private var messages: [TextMessage] = []
 	/// `created_at` of the newest message received from the server; polling asks only for newer ones.
 	private var lastServerTimestamp: Int64 = 0
 	private var pollTask: Task<Void, Never>?
+	private var didLoadCache = false
+	private var didInitialScroll = false
 
 	private let activityIndicator: UIActivityIndicatorView = {
 		let indicator = UIActivityIndicatorView(style: .medium)
@@ -61,9 +64,10 @@ final class ChatViewController: UIViewController {
 		return view
 	}()
 
-	init(chat: ChatItem, chatService: ChatService = .shared) {
+	init(chat: ChatItem, chatService: ChatService = .shared, store: LocalStore = .shared) {
 		self.chat = chat
 		self.chatService = chatService
+		self.store = store
 		super.init(nibName: nil, bundle: nil)
 	}
 
@@ -90,6 +94,14 @@ final class ChatViewController: UIViewController {
 		)
 	}
 
+	override func viewDidLayoutSubviews() {
+		super.viewDidLayoutSubviews()
+		guard !didInitialScroll, !messages.isEmpty else { return }
+		didInitialScroll = true
+		tableView.layoutIfNeeded()
+		scrollToBottom(animated: false)
+	}
+
 	override func viewWillAppear(_ animated: Bool) {
 		super.viewWillAppear(animated)
 		startPolling()
@@ -111,11 +123,29 @@ final class ChatViewController: UIViewController {
 			activityIndicator.startAnimating()
 		}
 		pollTask = Task { [weak self] in
+			await self?.loadCachedMessages()
 			while !Task.isCancelled {
 				await self?.fetchNewMessages()
 				try? await Task.sleep(for: Self.pollInterval)
 			}
 		}
+	}
+
+	/// Shows the saved history (read off the main thread), so polling only fetches what is newer.
+	private func loadCachedMessages() async {
+		guard !didLoadCache else { return }
+		didLoadCache = true
+		let cached = await store.messages(in: chat.id)
+		guard !cached.isEmpty else { return }
+
+		// Keep anything sent while the cache was loading.
+		let cachedKeys = Set(cached.map(\.storageKey))
+		messages = cached + messages.filter { !cachedKeys.contains($0.storageKey) }
+		lastServerTimestamp = max(lastServerTimestamp, cached.compactMap(\.serverCreatedAt).max() ?? 0)
+		showStatus(nil)
+		tableView.reloadData()
+		// `viewDidLayoutSubviews` scrolls to the latest message once.
+		view.setNeedsLayout()
 	}
 
 	private func fetchNewMessages() async {
@@ -147,7 +177,7 @@ final class ChatViewController: UIViewController {
 	private func merge(_ serverMessages: [APIMessage]) {
 		guard !serverMessages.isEmpty else { return }
 		let wasEmpty = messages.isEmpty
-		var changed = false
+		var changed: [TextMessage] = []
 
 		for serverMessage in serverMessages {
 			lastServerTimestamp = max(lastServerTimestamp, serverMessage.createdAt)
@@ -159,10 +189,11 @@ final class ChatViewController: UIViewController {
 			} else {
 				messages.append(message)
 			}
-			changed = true
+			changed.append(message)
 		}
 
-		guard changed else { return }
+		guard !changed.isEmpty else { return }
+		persist(changed)
 		tableView.reloadData()
 		scrollToBottom(animated: !wasEmpty)
 	}
@@ -193,7 +224,9 @@ final class ChatViewController: UIViewController {
 
 	private func send(_ text: String) {
 		let clientId = UUID().uuidString
-		messages.append(TextMessage(serverId: nil, clientId: clientId, text: text, date: Date(), isOutgoing: true, status: .sending))
+		let pending = TextMessage(serverId: nil, serverCreatedAt: nil, clientId: clientId, text: text, date: Date(), isOutgoing: true, status: .sending)
+		messages.append(pending)
+		persist([pending])
 		showStatus(nil)
 		tableView.insertRows(at: [IndexPath(row: messages.count - 1, section: 0)], with: .bottom)
 		scrollToBottom(animated: true)
@@ -205,9 +238,17 @@ final class ChatViewController: UIViewController {
 			} catch {
 				guard let index = messages.firstIndex(where: { $0.clientId == clientId && $0.serverId == nil }) else { return }
 				messages[index].status = .failed
+				persist([messages[index]])
 				tableView.reloadRows(at: [IndexPath(row: index, section: 0)], with: .none)
 			}
 		}
+	}
+
+	/// Saves in the background; the screen never waits for the store.
+	private func persist(_ changed: [TextMessage]) {
+		let store = store
+		let chatId = chat.id
+		Task { await store.saveMessages(changed, in: chatId) }
 	}
 
 	private func scrollToBottom(animated: Bool) {

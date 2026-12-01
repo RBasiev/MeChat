@@ -8,19 +8,19 @@
 
 import Foundation
 
-struct APIUser: Decodable {
+nonisolated struct APIUser: Decodable, Sendable {
 	let id: Int
 	let createdAt: Int64
 	let name: String?
 	let phone: String?
 }
 
-struct APIAuthResponse: Decodable {
+nonisolated struct APIAuthResponse: Decodable, Sendable {
 	let authToken: String
 	let user: APIUser
 }
 
-struct APIChat: Decodable {
+nonisolated struct APIChat: Decodable, Sendable {
 	let id: Int
 	let createdAt: Int64
 	let user1Id: Int
@@ -29,7 +29,7 @@ struct APIChat: Decodable {
 	let lastMessageAt: Int64?
 }
 
-struct APIMessage: Decodable {
+nonisolated struct APIMessage: Decodable, Sendable {
 	let id: Int
 	let createdAt: Int64
 	let chatId: Int
@@ -38,11 +38,11 @@ struct APIMessage: Decodable {
 	let clientId: String?
 }
 
-struct APIOK: Decodable {
+nonisolated struct APIOK: Decodable, Sendable {
 	let ok: Bool
 }
 
-extension Date {
+nonisolated extension Date {
 	init(milliseconds: Int64) {
 		self.init(timeIntervalSince1970: TimeInterval(milliseconds) / 1000)
 	}
