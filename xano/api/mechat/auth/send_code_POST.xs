@@ -14,4 +14,5 @@ query "auth/send_code" verb=POST {
   }
 
   response = {ok: true}
+  guid = "Y__67adk6ClGHmz6nuG-7TMg62w"
 }

@@ -15,4 +15,5 @@ query "users" verb=GET {
   }
 
   response = $users
+  guid = "3QGJMevcYPL4VC7wZqieK_qtJYM"
 }

@@ -24,4 +24,5 @@ table message {
     {type: "primary", field: [{name: "id"}]}
     {type: "btree", field: [{name: "chat_id", op: "asc"}, {name: "created_at", op: "asc"}]}
   ]
+  guid = "X2-7BpEFwkwF0jv7MmovZoFg5UE"
 }

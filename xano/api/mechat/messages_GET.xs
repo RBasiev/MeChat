@@ -26,4 +26,5 @@ query "messages" verb=GET {
   }
 
   response = $messages
+  guid = "mvG6aIXAiM6jTwoyMUVJAycHvZA"
 }

@@ -1,5 +1,17 @@
 # MeChat – Xano backend setup (Step 1)
 
+> **Status: built.** The backend lives as XanoScript in `xano/` and is pushed with the Xano CLI
+> (`xano workspace push -d ./xano --dry-run`, then without `--dry-run`).
+> - Base URL: `https://x8ki-letl-twmt.n7.xano.io/api:mechat-app`
+> - API group `mechat` (canonical `mechat-app`); the starter template's email "Authentication" group was removed.
+> - `user` keeps its optional `email`/`password` fields from the template (unused, nullable); `phone` is added with a unique index.
+> - Responses return users as `{id, created_at, name, phone}` only (no password hash).
+> - `auth/verify_code`: `name` is optional (only used when the phone signs in for the first time).
+> - `POST chats` also returns 404 `User not found` for an unknown `user_id`.
+> - Free plan rate limit: 10 requests per 20 seconds.
+>
+> The manual click-through steps below are kept for reference.
+
 The app talks to one Xano API group. Everything below is what the iOS code will expect,
 so keep the **names exactly as written** (tables, fields, endpoint paths, inputs).
 

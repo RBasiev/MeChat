@@ -25,4 +25,5 @@ table chat {
     {type: "btree", field: [{name: "user2_id", op: "asc"}]}
     {type: "btree", field: [{name: "last_message_at", op: "desc"}]}
   ]
+  guid = "JX2thD1sqn3YK9OHEUmT516lplc"
 }

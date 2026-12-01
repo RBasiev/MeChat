@@ -46,4 +46,5 @@ query "auth/verify_code" verb=POST {
   }
 
   response = {authToken: $authToken, user: $user}
+  guid = "ZHfLR6sRnvFYYOW85mpIeUv00r0"
 }

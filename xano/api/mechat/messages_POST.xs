@@ -45,4 +45,5 @@ query "messages" verb=POST {
   }
 
   response = $message
+  guid = "Gg1M6d8Gmij80wNN6wYjjIm7nFI"
 }

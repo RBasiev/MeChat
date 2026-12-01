@@ -14,4 +14,5 @@ query "chats" verb=GET {
   }
 
   response = $chats
+  guid = "UFomKaWzFp8id0kqlX4gx_X9m9g"
 }

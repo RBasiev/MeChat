@@ -15,4 +15,5 @@ query "auth/me" verb=GET {
   }
 
   response = $user
+  guid = "ZKqED3ZiQwujopTuJVb5fMxQE9A"
 }

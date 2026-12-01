@@ -43,4 +43,5 @@ query "chats" verb=POST {
   }
 
   response = $chat
+  guid = "QoZKjLvUsB3jtgIVyi4EZYgnozU"
 }
