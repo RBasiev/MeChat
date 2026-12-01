@@ -9,7 +9,13 @@ import UIKit
 
 class ViewController: UIViewController {
 
-	private var chats: [ChatItem] = ChatItem.mockItems()
+	private let chatService: ChatService
+	private var chats: [ChatItem] = []
+	private var loadTask: Task<Void, Never>?
+	/// Set after the first successful load, so the empty state isn't shown before data arrives.
+	private var hasLoaded = false
+	/// Prevents a second "open chat" request while one is in flight.
+	private var isOpeningChat = false
 
 	/// Chats shown in the table: all of them, or those matching the search query.
 	private var displayedChats: [ChatItem] = []
@@ -22,9 +28,10 @@ class ViewController: UIViewController {
 		return controller
 	}()
 
-	private let emptySearchLabel: UILabel = {
+	/// "No chats found" for an empty search, "No chats yet", or a loading error.
+	private let statusLabel: UILabel = {
 		let label = UILabel()
-		label.text = String(localized: "No chats found")
+		label.numberOfLines = 0
 		label.font = .preferredFont(forTextStyle: .body)
 		label.adjustsFontForContentSizeCategory = true
 		label.textColor = .secondaryLabel
@@ -41,6 +48,17 @@ class ViewController: UIViewController {
 		tableView.keyboardDismissMode = .onDrag
 		return tableView
 	}()
+
+	init(chatService: ChatService = .shared) {
+		self.chatService = chatService
+		super.init(nibName: nil, bundle: nil)
+	}
+
+	/// Created by Main.storyboard.
+	required init?(coder: NSCoder) {
+		self.chatService = .shared
+		super.init(coder: coder)
+	}
 
 	override func viewDidLoad() {
 		super.viewDidLoad()
@@ -62,6 +80,39 @@ class ViewController: UIViewController {
 		applySearch()
 	}
 
+	override func viewWillAppear(_ animated: Bool) {
+		super.viewWillAppear(animated)
+		// Also refreshes previews and order after returning from a chat.
+		loadChats()
+	}
+
+	// MARK: - Loading
+
+	private func loadChats() {
+		loadTask?.cancel()
+		loadTask = Task { [weak self] in
+			guard let self else { return }
+			do {
+				let chats = try await chatService.chats()
+				guard !Task.isCancelled else { return }
+				self.chats = chats
+				hasLoaded = true
+				applySearch()
+			} catch is CancellationError {
+				return
+			} catch {
+				guard !Task.isCancelled else { return }
+				showStatus(chats.isEmpty ? error.localizedDescription : nil)
+			}
+			tableView.refreshControl?.endRefreshing()
+		}
+	}
+
+	private func showStatus(_ text: String?) {
+		statusLabel.text = text
+		tableView.backgroundView = text == nil ? nil : statusLabel
+	}
+
 	// MARK: - Search
 
 	private func applySearch() {
@@ -73,7 +124,13 @@ class ViewController: UIViewController {
 					|| $0.subtitle.localizedCaseInsensitiveContains(searchQuery)
 			}
 		}
-		tableView.backgroundView = displayedChats.isEmpty && !searchQuery.isEmpty ? emptySearchLabel : nil
+		if displayedChats.isEmpty && !searchQuery.isEmpty {
+			showStatus(String(localized: "No chats found"))
+		} else if chats.isEmpty && hasLoaded {
+			showStatus(String(localized: "No chats yet.\nTap the pencil to start one."))
+		} else {
+			showStatus(nil)
+		}
 		tableView.reloadData()
 	}
 
@@ -89,33 +146,42 @@ class ViewController: UIViewController {
 		present(navigation, animated: true)
 	}
 
-	/// Opens the existing chat with the contact, or starts a new one at the top of the list.
+	/// Opens the existing chat with the contact, or asks the backend to start a new one.
 	private func openChat(with contact: Contact) {
-		if let index = chats.firstIndex(where: { $0.phoneNumber?.phoneDigits == contact.phoneNumber.phoneDigits }) {
-			navigationController?.pushViewController(ChatViewController(chat: chats[index]), animated: true)
+		if let chat = chats.first(where: { $0.otherUserId == contact.userId }) {
+			navigationController?.pushViewController(ChatViewController(chat: chat), animated: true)
 			return
 		}
 
-		let chat = ChatItem(
-			title: contact.name,
-			subtitle: String(localized: "No messages yet"),
-			date: Date(),
-			avatarColor: contact.avatarColor,
-			phoneNumber: contact.phoneNumber
-		)
-		chats.insert(chat, at: 0)
-		if searchQuery.isEmpty {
-			displayedChats = chats
-			tableView.insertRows(at: [IndexPath(row: 0, section: 0)], with: .automatic)
-		} else {
-			applySearch()
+		guard !isOpeningChat else { return }
+		isOpeningChat = true
+		Task {
+			defer { isOpeningChat = false }
+			do {
+				let chat = try await chatService.openChat(with: contact)
+				if !chats.contains(where: { $0.id == chat.id }) {
+					chats.insert(chat, at: 0)
+					applySearch()
+				}
+				navigationController?.pushViewController(ChatViewController(chat: chat), animated: true)
+			} catch {
+				let alert = UIAlertController(
+					title: String(localized: "Couldn't start chat"),
+					message: error.localizedDescription,
+					preferredStyle: .alert
+				)
+				alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+				present(alert, animated: true)
+			}
 		}
-		navigationController?.pushViewController(ChatViewController(chat: chat, messages: []), animated: true)
 	}
 
 	private func setupTableView() {
 		tableView.dataSource = self
 		tableView.delegate = self
+		tableView.refreshControl = UIRefreshControl(frame: .zero, primaryAction: UIAction { [weak self] _ in
+			self?.loadChats()
+		})
 		view.addSubview(tableView)
 
 		NSLayoutConstraint.activate([

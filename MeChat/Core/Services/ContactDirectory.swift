@@ -3,37 +3,37 @@
 //  MeChat
 //
 
-import UIKit
+import Foundation
 
-/// Looks up which phone numbers belong to MeChat users.
+/// Looks up which people are MeChat users.
 protocol ContactDirectory {
-	func registeredContacts() -> [Contact]
-	func contact(withPhoneNumber phoneNumber: String) -> Contact?
+	/// Everyone the signed-in user can chat with, sorted by name.
+	func registeredContacts() async throws -> [Contact]
 }
 
-/// Stand-in until there is a backend.
-final class MockContactDirectory: ContactDirectory {
+/// Loads MeChat users from the backend (`GET users`).
+/// For now the backend returns every user; later it will match the phone numbers in the device contacts.
+final class XanoContactDirectory: ContactDirectory {
 
-	private let contacts: [Contact] = [
-		Contact(name: "Anna Smirnova", phoneNumber: "+79161234567", avatarColor: .systemPink),
-		Contact(name: "Ivan Petrov", phoneNumber: "+79035557788", avatarColor: .systemBlue),
-		Contact(name: "Alex Johnson", phoneNumber: "+14155550134", avatarColor: .systemGreen),
-		Contact(name: "Maria Garcia", phoneNumber: "+34612345678", avatarColor: .systemRed),
-		Contact(name: "Elena Volkova", phoneNumber: "+79267770011", avatarColor: .systemMint),
-		Contact(name: "David Kim", phoneNumber: "+12065550188", avatarColor: .systemBrown),
-		Contact(name: "Sofia Rossi", phoneNumber: "+393471234567", avatarColor: .systemCyan),
-		// Same numbers as the iOS Simulator's sample contacts, so picking them from Contacts finds a match.
-		Contact(name: "Kate Bell", phoneNumber: "+5555648583", avatarColor: .systemYellow),
-		Contact(name: "John Appleseed", phoneNumber: "+8885555512", avatarColor: .systemIndigo),
-	]
+	private let api: APIClient
 
-	func registeredContacts() -> [Contact] {
-		contacts.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+	init(api: APIClient = .shared) {
+		self.api = api
 	}
 
+	func registeredContacts() async throws -> [Contact] {
+		let users: [APIUser] = try await api.get("users")
+		return users
+			.map(Contact.init)
+			.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+	}
+}
+
+extension Array where Element == Contact {
+	/// The contact with the same phone number, ignoring formatting.
 	func contact(withPhoneNumber phoneNumber: String) -> Contact? {
 		let digits = phoneNumber.phoneDigits
 		guard !digits.isEmpty else { return nil }
-		return contacts.first { $0.phoneNumber.phoneDigits == digits }
+		return first { $0.phoneNumber.phoneDigits == digits }
 	}
 }

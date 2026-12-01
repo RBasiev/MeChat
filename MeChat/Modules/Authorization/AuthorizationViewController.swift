@@ -70,7 +70,7 @@ final class AuthorizationViewController: UIViewController {
 		return button
 	}()
 
-	init(verificationService: PhoneVerificationService = MockPhoneVerificationService()) {
+	init(verificationService: PhoneVerificationService = XanoPhoneVerificationService()) {
 		self.verificationService = verificationService
 		super.init(nibName: nil, bundle: nil)
 	}
@@ -152,16 +152,16 @@ final class AuthorizationViewController: UIViewController {
 
 	// MARK: - Actions
 
-	private var validUser: User? {
+	private var validRequest: SignInRequest? {
 		guard
 			let name = UserValidator.normalizedName(nameField.text ?? ""),
 			let phone = UserValidator.normalizedPhone(phoneField.text ?? "")
 		else { return nil }
-		return User(name: name, phoneNumber: phone)
+		return SignInRequest(name: name, phoneNumber: phone)
 	}
 
 	@objc private func textChanged() {
-		continueButton.isEnabled = validUser != nil
+		continueButton.isEnabled = validRequest != nil
 		// Hide the error as soon as the phone becomes valid; it is shown again only on end of editing.
 		if UserValidator.normalizedPhone(phoneField.text ?? "") != nil {
 			phoneErrorLabel.isHidden = true
@@ -174,15 +174,15 @@ final class AuthorizationViewController: UIViewController {
 	}
 
 	@objc private func continueTapped() {
-		guard let user = validUser else { return }
+		guard let request = validRequest else { return }
 		view.endEditing(true)
 		setSending(true)
 
 		Task {
 			do {
-				try await verificationService.sendCode(to: user.phoneNumber)
+				try await verificationService.sendCode(to: request.phoneNumber)
 				setSending(false)
-				showConfirmationCode(for: user)
+				showConfirmationCode(for: request)
 			} catch {
 				setSending(false)
 				let alert = UIAlertController(
@@ -198,13 +198,13 @@ final class AuthorizationViewController: UIViewController {
 
 	private func setSending(_ isSending: Bool) {
 		continueButton.configuration?.showsActivityIndicator = isSending
-		continueButton.isEnabled = !isSending && validUser != nil
+		continueButton.isEnabled = !isSending && validRequest != nil
 		nameField.isEnabled = !isSending
 		phoneField.isEnabled = !isSending
 	}
 
-	private func showConfirmationCode(for user: User) {
-		let confirmation = ConfirmationCodeViewController(user: user, verificationService: verificationService)
+	private func showConfirmationCode(for request: SignInRequest) {
+		let confirmation = ConfirmationCodeViewController(request: request, verificationService: verificationService)
 		confirmation.onConfirmed = { [weak self] user in
 			self?.onAuthorized?(user)
 		}

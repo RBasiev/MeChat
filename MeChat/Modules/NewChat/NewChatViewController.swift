@@ -17,9 +17,11 @@ final class NewChatViewController: UIViewController {
 	}
 
 	private let directory: ContactDirectory
-	private let allContacts: [Contact]
-	private var results: [Contact]
+	private var allContacts: [Contact] = []
+	private var results: [Contact] = []
 	private var query = ""
+	private var isLoading = true
+	private var loadError: Error?
 
 	private let tableView: UITableView = {
 		let tableView = UITableView(frame: .zero, style: .insetGrouped)
@@ -39,10 +41,8 @@ final class NewChatViewController: UIViewController {
 		return controller
 	}()
 
-	init(directory: ContactDirectory = MockContactDirectory()) {
+	init(directory: ContactDirectory = XanoContactDirectory()) {
 		self.directory = directory
-		self.allContacts = directory.registeredContacts()
-		self.results = allContacts
 		super.init(nibName: nil, bundle: nil)
 	}
 
@@ -73,6 +73,25 @@ final class NewChatViewController: UIViewController {
 			tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 			tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 		])
+
+		loadContacts()
+	}
+
+	// MARK: - Loading
+
+	private func loadContacts() {
+		isLoading = true
+		loadError = nil
+		tableView.reloadData()
+		Task {
+			do {
+				allContacts = try await directory.registeredContacts()
+			} catch {
+				loadError = error
+			}
+			isLoading = false
+			filter(query)
+		}
 	}
 
 	// MARK: - Search
@@ -88,7 +107,7 @@ final class NewChatViewController: UIViewController {
 					|| (!digits.isEmpty && contact.phoneNumber.phoneDigits.contains(digits))
 			}
 		}
-		tableView.reloadSections(IndexSet(integer: Section.contacts.rawValue), with: .none)
+		tableView.reloadData()
 	}
 
 	// MARK: - System contacts
@@ -104,7 +123,7 @@ final class NewChatViewController: UIViewController {
 	}
 
 	private func handlePicked(name: String, phoneNumber: String) {
-		if let contact = directory.contact(withPhoneNumber: phoneNumber) {
+		if let contact = allContacts.contact(withPhoneNumber: phoneNumber) {
 			onSelect?(contact)
 			return
 		}
@@ -162,7 +181,14 @@ extension NewChatViewController: UITableViewDataSource {
 	}
 
 	func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-		guard Section(rawValue: section) == .contacts, results.isEmpty, !query.isEmpty else { return nil }
+		guard Section(rawValue: section) == .contacts, results.isEmpty else { return nil }
+		if isLoading {
+			return String(localized: "Loading…")
+		}
+		if let loadError {
+			return loadError.localizedDescription
+		}
+		guard !query.isEmpty else { return String(localized: "No one else is on MeChat yet.") }
 		if let phone = UserValidator.normalizedPhone(query) {
 			return String(localized: "No MeChat user with number \(phone).")
 		}

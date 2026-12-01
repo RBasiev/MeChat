@@ -7,13 +7,12 @@ import UIKit
 
 final class ConfirmationCodeViewController: UIViewController {
 
-	/// Called after the code is confirmed and the user has been saved.
+	/// Called after the code is confirmed and the user has been signed in.
 	var onConfirmed: ((User) -> Void)?
 
-	private let user: User
+	private let request: SignInRequest
 	private let verificationService: PhoneVerificationService
-	private let userStore: UserStore
-	private let codeLength = MockPhoneVerificationService.codeLength
+	private let codeLength = XanoPhoneVerificationService.codeLength
 	private let resendInterval = 60
 
 	private enum Layout {
@@ -102,7 +101,7 @@ final class ConfirmationCodeViewController: UIViewController {
 
 	private let debugHintLabel: UILabel = {
 		let label = UILabel()
-		label.text = String(localized: "Test code: \(MockPhoneVerificationService.mockCode)")
+		label.text = String(localized: "Test code: \(XanoPhoneVerificationService.testCode)")
 		label.font = .preferredFont(forTextStyle: .footnote)
 		label.textColor = .tertiaryLabel
 		return label
@@ -111,10 +110,9 @@ final class ConfirmationCodeViewController: UIViewController {
 	private var isVerifying = false
 	private var resendTask: Task<Void, Never>?
 
-	init(user: User, verificationService: PhoneVerificationService, userStore: UserStore = .shared) {
-		self.user = user
+	init(request: SignInRequest, verificationService: PhoneVerificationService) {
+		self.request = request
 		self.verificationService = verificationService
-		self.userStore = userStore
 		super.init(nibName: nil, bundle: nil)
 	}
 
@@ -129,7 +127,7 @@ final class ConfirmationCodeViewController: UIViewController {
 	override func viewDidLoad() {
 		super.viewDidLoad()
 		view.backgroundColor = .systemBackground
-		subtitleLabel.text = String(localized: "We sent a \(codeLength)-digit code by SMS to \(user.phoneNumber).")
+		subtitleLabel.text = String(localized: "We sent a \(codeLength)-digit code by SMS to \(request.phoneNumber).")
 		setupLayout()
 
 		codeField.delegate = self
@@ -223,23 +221,25 @@ final class ConfirmationCodeViewController: UIViewController {
 		activityIndicator.startAnimating()
 
 		Task {
-			let isValid = (try? await verificationService.verify(code: code, for: user.phoneNumber)) ?? false
-			isVerifying = false
-			activityIndicator.stopAnimating()
-			codeField.isEnabled = true
-
-			if isValid {
+			do {
+				let user = try await verificationService.verify(code: code, for: request)
+				isVerifying = false
+				activityIndicator.stopAnimating()
 				resendTask?.cancel()
-				userStore.currentUser = user
 				view.endEditing(true)
 				onConfirmed?(user)
-			} else {
-				showWrongCode()
+			} catch {
+				isVerifying = false
+				activityIndicator.stopAnimating()
+				codeField.isEnabled = true
+				showError(error)
 			}
 		}
 	}
 
-	private func showWrongCode() {
+	/// Shows "Wrong code" (or a network error) under the boxes and clears them for another try.
+	private func showError(_ error: Error) {
+		errorLabel.text = error.localizedDescription
 		errorLabel.isHidden = false
 		codeField.text = ""
 		updateDigits()
@@ -280,7 +280,7 @@ final class ConfirmationCodeViewController: UIViewController {
 
 		Task {
 			do {
-				try await verificationService.sendCode(to: user.phoneNumber)
+				try await verificationService.sendCode(to: request.phoneNumber)
 				startResendCountdown()
 			} catch {
 				setResendTitle(String(localized: "Resend code"), enabled: true)

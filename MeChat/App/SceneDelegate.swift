@@ -20,8 +20,23 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 		// The storyboard has already set the chat list as root. Replace it until the user signs in.
 		if !UserStore.shared.isAuthorized {
+			UserStore.shared.signOut()
 			showAuthorization()
 		}
+
+		NotificationCenter.default.addObserver(
+			self,
+			selector: #selector(sessionExpired),
+			name: APIClient.sessionExpiredNotification,
+			object: nil
+		)
+	}
+
+	/// The backend rejected the auth token (expired after 30 days, or revoked): sign in again.
+	@objc private func sessionExpired() {
+		guard UserStore.shared.isAuthorized else { return }
+		UserStore.shared.signOut()
+		showAuthorization()
 	}
 
 	private func showAuthorization() {

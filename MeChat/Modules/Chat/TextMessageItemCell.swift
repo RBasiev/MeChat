@@ -66,7 +66,15 @@ final class TextMessageItemCell: UITableViewCell {
 
 	func configure(with message: TextMessage) {
 		messageLabel.text = message.text
-		timeLabel.text = message.date.formatted(date: .omitted, time: .shortened)
+		switch message.status {
+		case .sent:
+			timeLabel.text = message.date.formatted(date: .omitted, time: .shortened)
+		case .sending:
+			timeLabel.text = String(localized: "Sending…")
+		case .failed:
+			timeLabel.text = String(localized: "Not sent")
+		}
+		bubbleView.alpha = message.status == .failed ? 0.5 : 1
 
 		if message.isOutgoing {
 			bubbleView.backgroundColor = .systemBlue

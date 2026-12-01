@@ -6,37 +6,33 @@
 import Foundation
 
 struct TextMessage: Hashable {
-	let id: UUID
-	let text: String
-	let date: Date
-	let isOutgoing: Bool
 
-	init(id: UUID = UUID(), text: String, date: Date, isOutgoing: Bool) {
-		self.id = id
-		self.text = text
-		self.date = date
-		self.isOutgoing = isOutgoing
+	enum Status: Hashable {
+		case sent
+		/// Shown right away while the request is in flight.
+		case sending
+		case failed
 	}
+
+	/// The backend id; `nil` until the server has saved the message.
+	var serverId: Int?
+	/// Made by this device when sending, so the server's copy can be matched to the "sending…" one.
+	let clientId: String?
+	let text: String
+	var date: Date
+	let isOutgoing: Bool
+	var status: Status
 }
 
 extension TextMessage {
-	/// Mock conversation that ends with the chat's last message (the chat list subtitle).
-	static func mockMessages(for chat: ChatItem) -> [TextMessage] {
-		let minute: TimeInterval = 60
-		let script: [(String, Bool)] = [
-			("Hey! How are you?", false),
-			("Hi! All good, thanks. Busy week though 😅", true),
-			("Same here. Did you get a chance to look at what I sent yesterday?", false),
-			("Yes, just finished going through it. Looks great overall, I left a couple of small comments.", true),
-			("Awesome, thank you!", false),
-			("No problem. Let me know if you need anything else.", true),
-			(chat.subtitle, false),
-		]
-
-		let end = chat.date
-		return script.enumerated().map { index, entry in
-			let offset = TimeInterval(script.count - 1 - index) * 7 * minute
-			return TextMessage(text: entry.0, date: end.addingTimeInterval(-offset), isOutgoing: entry.1)
-		}
+	init(_ message: APIMessage, isOutgoing: Bool) {
+		self.init(
+			serverId: message.id,
+			clientId: message.clientId,
+			text: message.text,
+			date: Date(milliseconds: message.createdAt),
+			isOutgoing: isOutgoing,
+			status: .sent
+		)
 	}
 }

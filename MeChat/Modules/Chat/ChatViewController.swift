@@ -7,8 +7,32 @@ import UIKit
 
 final class ChatViewController: UIViewController {
 
+	/// How often new messages are fetched while the chat is open.
+	/// Xano's Free plan allows 10 requests per 20 seconds in total.
+	private static let pollInterval: Duration = .seconds(4)
+
 	private let chat: ChatItem
-	private var messages: [TextMessage]
+	private let chatService: ChatService
+	private var messages: [TextMessage] = []
+	/// `created_at` of the newest message received from the server; polling asks only for newer ones.
+	private var lastServerTimestamp: Int64 = 0
+	private var pollTask: Task<Void, Never>?
+
+	private let activityIndicator: UIActivityIndicatorView = {
+		let indicator = UIActivityIndicatorView(style: .medium)
+		indicator.hidesWhenStopped = true
+		return indicator
+	}()
+
+	private let statusLabel: UILabel = {
+		let label = UILabel()
+		label.font = .preferredFont(forTextStyle: .body)
+		label.adjustsFontForContentSizeCategory = true
+		label.textColor = .secondaryLabel
+		label.textAlignment = .center
+		label.numberOfLines = 0
+		return label
+	}()
 
 	private let tableView: UITableView = {
 		let tableView = UITableView(frame: .zero, style: .plain)
@@ -37,11 +61,9 @@ final class ChatViewController: UIViewController {
 		return view
 	}()
 
-	private var didInitialScroll = false
-
-	init(chat: ChatItem, messages: [TextMessage]? = nil) {
+	init(chat: ChatItem, chatService: ChatService = .shared) {
 		self.chat = chat
-		self.messages = messages ?? TextMessage.mockMessages(for: chat)
+		self.chatService = chatService
 		super.init(nibName: nil, bundle: nil)
 	}
 
@@ -68,12 +90,81 @@ final class ChatViewController: UIViewController {
 		)
 	}
 
-	override func viewDidLayoutSubviews() {
-		super.viewDidLayoutSubviews()
-		guard !didInitialScroll else { return }
-		didInitialScroll = true
-		tableView.layoutIfNeeded()
-		scrollToBottom(animated: false)
+	override func viewWillAppear(_ animated: Bool) {
+		super.viewWillAppear(animated)
+		startPolling()
+	}
+
+	override func viewWillDisappear(_ animated: Bool) {
+		super.viewWillDisappear(animated)
+		pollTask?.cancel()
+		pollTask = nil
+	}
+
+	// MARK: - Loading
+
+	/// Loads the history, then keeps fetching new messages until the screen goes away.
+	private func startPolling() {
+		pollTask?.cancel()
+		if messages.isEmpty {
+			tableView.backgroundView = activityIndicator
+			activityIndicator.startAnimating()
+		}
+		pollTask = Task { [weak self] in
+			while !Task.isCancelled {
+				await self?.fetchNewMessages()
+				try? await Task.sleep(for: Self.pollInterval)
+			}
+		}
+	}
+
+	private func fetchNewMessages() async {
+		do {
+			let newMessages = try await chatService.messages(in: chat.id, since: lastServerTimestamp)
+			guard !Task.isCancelled else { return }
+			merge(newMessages)
+			if messages.isEmpty {
+				showStatus(String(localized: "No messages yet.\nSay hi!"))
+			} else {
+				showStatus(nil)
+			}
+		} catch {
+			guard !Task.isCancelled else { return }
+			// Keep what is shown; only report the error when there is nothing to show.
+			if messages.isEmpty {
+				showStatus(error.localizedDescription)
+			}
+		}
+	}
+
+	private func showStatus(_ text: String?) {
+		activityIndicator.stopAnimating()
+		statusLabel.text = text
+		tableView.backgroundView = text == nil ? nil : statusLabel
+	}
+
+	/// Adds messages from the server, replacing this device's "sending…" copies and skipping ones already shown.
+	private func merge(_ serverMessages: [APIMessage]) {
+		guard !serverMessages.isEmpty else { return }
+		let wasEmpty = messages.isEmpty
+		var changed = false
+
+		for serverMessage in serverMessages {
+			lastServerTimestamp = max(lastServerTimestamp, serverMessage.createdAt)
+			if messages.contains(where: { $0.serverId == serverMessage.id }) { continue }
+
+			let message = TextMessage(serverMessage, isOutgoing: chatService.isOwnMessage(serverMessage))
+			if let clientId = serverMessage.clientId, let index = messages.firstIndex(where: { $0.clientId == clientId }) {
+				messages[index] = message
+			} else {
+				messages.append(message)
+			}
+			changed = true
+		}
+
+		guard changed else { return }
+		tableView.reloadData()
+		scrollToBottom(animated: !wasEmpty)
 	}
 
 	private func setupLayout() {
@@ -101,10 +192,22 @@ final class ChatViewController: UIViewController {
 	}
 
 	private func send(_ text: String) {
-		messages.append(TextMessage(text: text, date: Date(), isOutgoing: true))
-		let indexPath = IndexPath(row: messages.count - 1, section: 0)
-		tableView.insertRows(at: [indexPath], with: .bottom)
+		let clientId = UUID().uuidString
+		messages.append(TextMessage(serverId: nil, clientId: clientId, text: text, date: Date(), isOutgoing: true, status: .sending))
+		showStatus(nil)
+		tableView.insertRows(at: [IndexPath(row: messages.count - 1, section: 0)], with: .bottom)
 		scrollToBottom(animated: true)
+
+		Task {
+			do {
+				let saved = try await chatService.send(text, to: chat.id, clientId: clientId)
+				merge([saved])
+			} catch {
+				guard let index = messages.firstIndex(where: { $0.clientId == clientId && $0.serverId == nil }) else { return }
+				messages[index].status = .failed
+				tableView.reloadRows(at: [IndexPath(row: index, section: 0)], with: .none)
+			}
+		}
 	}
 
 	private func scrollToBottom(animated: Bool) {
