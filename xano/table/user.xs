@@ -6,6 +6,9 @@ table user {
     int id
     timestamp created_at?=now
     text name filters=trim
+
+    // Phone number used to sign in to MeChat (e.g. "+15551112222").
+    text? phone? filters=trim
     email? email filters=trim|lower
     password? password filters=min:8|minAlpha:1|minDigit:1
   
@@ -27,6 +30,7 @@ table user {
     {type: "primary", field: [{name: "id"}]}
     {type: "btree", field: [{name: "created_at", op: "desc"}]}
     {type: "btree|unique", field: [{name: "email", op: "asc"}]}
+    {type: "btree|unique", field: [{name: "phone", op: "asc"}]}
   ]
 
   tags = ["xano:quick-start"]
