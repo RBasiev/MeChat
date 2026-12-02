@@ -1,5 +1,5 @@
 //
-//  ViewController.swift
+//  ChatListViewController.swift
 //  MeChat
 //
 //  Created by Ruslan Basiev on 27.11.2026.
@@ -7,7 +7,7 @@
 
 import UIKit
 
-class ViewController: UIViewController {
+class ChatListViewController: UIViewController {
 
 	private let chatService: ChatService
 	private let store: LocalStore
@@ -213,7 +213,7 @@ class ViewController: UIViewController {
 
 // MARK: - UITableViewDataSource
 
-extension ViewController: UITableViewDataSource {
+extension ChatListViewController: UITableViewDataSource {
 
 	func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
 		displayedChats.count
@@ -230,7 +230,7 @@ extension ViewController: UITableViewDataSource {
 
 // MARK: - UITableViewDelegate
 
-extension ViewController: UITableViewDelegate {
+extension ChatListViewController: UITableViewDelegate {
 
 	func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
 		tableView.deselectRow(at: indexPath, animated: true)
@@ -241,7 +241,7 @@ extension ViewController: UITableViewDelegate {
 
 // MARK: - UISearchResultsUpdating
 
-extension ViewController: UISearchResultsUpdating {
+extension ChatListViewController: UISearchResultsUpdating {
 
 	func updateSearchResults(for searchController: UISearchController) {
 		let query = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
