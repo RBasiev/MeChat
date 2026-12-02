@@ -95,13 +95,12 @@ class ViewController: UIViewController {
 		loadTask?.cancel()
 		loadTask = Task { [weak self] in
 			guard let self else { return }
-			await showCachedChats()
+			showCachedChats()
 			do {
 				let chats = try await chatService.chats()
 				guard !Task.isCancelled else { return }
 				self.chats = chats
-				let store = store
-				Task { await store.replaceChats(chats) }
+				store.replaceChats(chats)
 				hasLoaded = true
 				applySearch()
 			} catch is CancellationError {
@@ -114,11 +113,11 @@ class ViewController: UIViewController {
 		}
 	}
 
-	/// Shows the saved list (read off the main thread) until the server answers.
-	private func showCachedChats() async {
+	/// Shows the saved list until the server answers.
+	private func showCachedChats() {
 		guard !didLoadCache else { return }
 		didLoadCache = true
-		let cached = await store.chats()
+		let cached = store.chats()
 		// The server's list may have arrived first; it wins.
 		guard !hasLoaded, !cached.isEmpty else { return }
 		chats = cached
@@ -177,8 +176,7 @@ class ViewController: UIViewController {
 			defer { isOpeningChat = false }
 			do {
 				let chat = try await chatService.openChat(with: contact)
-				let store = store
-				Task { await store.saveChat(chat) }
+				store.saveChat(chat)
 				if !chats.contains(where: { $0.id == chat.id }) {
 					chats.insert(chat, at: 0)
 					applySearch()

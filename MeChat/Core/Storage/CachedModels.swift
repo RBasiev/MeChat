@@ -4,14 +4,13 @@
 //
 //  SwiftData models for the local cache. The server stays the source of truth;
 //  these let the app show the last known data instantly and offline.
-//  Used only inside `LocalStore` (an actor), so they are not main-actor isolated.
 //
 
 import Foundation
 import SwiftData
 
 @Model
-nonisolated final class CachedChat {
+final class CachedChat {
 	@Attribute(.unique) var id: Int
 	var otherUserId: Int
 	var title: String
@@ -42,7 +41,7 @@ nonisolated final class CachedChat {
 }
 
 @Model
-nonisolated final class CachedContact {
+final class CachedContact {
 	@Attribute(.unique) var userId: Int
 	var name: String
 	var phoneNumber: String
@@ -59,7 +58,7 @@ nonisolated final class CachedContact {
 }
 
 @Model
-nonisolated final class CachedMessage {
+final class CachedMessage {
 	/// `TextMessage.storageKey`: stays the same when a "sending…" message is confirmed by the server.
 	@Attribute(.unique) var key: String
 	var chatId: Int

@@ -46,15 +46,15 @@ final class APIClient {
 		self.tokenProvider = tokenProvider
 	}
 
-	func get<Response: Decodable & Sendable>(_ path: String, query: [String: String] = [:]) async throws -> Response {
+	func get<Response: Decodable>(_ path: String, query: [String: String] = [:]) async throws -> Response {
 		try await send("GET", path, query: query, body: nil)
 	}
 
-	func post<Response: Decodable & Sendable>(_ path: String, body: [String: Any]) async throws -> Response {
+	func post<Response: Decodable>(_ path: String, body: [String: Any]) async throws -> Response {
 		try await send("POST", path, query: [:], body: body)
 	}
 
-	private func send<Response: Decodable & Sendable>(_ method: String, _ path: String, query: [String: String], body: [String: Any]?) async throws -> Response {
+	private func send<Response: Decodable>(_ method: String, _ path: String, query: [String: String], body: [String: Any]?) async throws -> Response {
 		var components = URLComponents(url: Self.baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
 		if !query.isEmpty {
 			components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
@@ -77,7 +77,7 @@ final class APIClient {
 		switch http.statusCode {
 		case 200..<300:
 			do {
-				return try await Self.decode(Response.self, from: data)
+				return try Self.decode(Response.self, from: data)
 			} catch {
 				throw APIError.invalidResponse
 			}
@@ -87,7 +87,7 @@ final class APIClient {
 		case 429:
 			throw APIError.rateLimited
 		default:
-			let message = (try? await Self.decode(ErrorBody.self, from: data))?.message
+			let message = (try? Self.decode(ErrorBody.self, from: data))?.message
 			throw APIError.server(
 				status: http.statusCode,
 				message: message ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
@@ -95,15 +95,13 @@ final class APIClient {
 		}
 	}
 
-	/// Parses JSON on a background thread, so big responses (e.g. a long chat history) don't stall the UI.
-	@concurrent
-	private nonisolated static func decode<T: Decodable & Sendable>(_ type: T.Type, from data: Data) async throws -> T {
+	private static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
 		let decoder = JSONDecoder()
 		decoder.keyDecodingStrategy = .convertFromSnakeCase
 		return try decoder.decode(type, from: data)
 	}
 
-	private nonisolated struct ErrorBody: Decodable, Sendable {
+	private struct ErrorBody: Decodable {
 		let message: String?
 	}
 }

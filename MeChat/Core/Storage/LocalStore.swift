@@ -8,10 +8,8 @@ import SwiftData
 
 /// On-device cache of chats, contacts and messages (SwiftData).
 /// Holds data of the signed-in user only: it is cleared on sign-out.
-///
-/// An actor with its own `ModelContext`, so opening the store, fetching and saving
-/// all happen off the main thread. It hands out plain `Sendable` values, never models.
-actor LocalStore {
+/// It hands out plain values, never models.
+final class LocalStore {
 
 	static let shared = LocalStore()
 
@@ -22,11 +20,8 @@ actor LocalStore {
 		self.inMemory = inMemory
 	}
 
-	/// Opened on first use, on the actor (not on the caller's thread).
+	/// Opened on first use.
 	private var context: ModelContext {
-		#if DEBUG
-		dispatchPrecondition(condition: .notOnQueue(.main))
-		#endif
 		if let _context { return _context }
 		let context = ModelContext(Self.makeContainer(inMemory: inMemory))
 		context.autosaveEnabled = false

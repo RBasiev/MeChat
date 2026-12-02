@@ -123,7 +123,7 @@ final class ChatViewController: UIViewController {
 			activityIndicator.startAnimating()
 		}
 		pollTask = Task { [weak self] in
-			await self?.loadCachedMessages()
+			self?.loadCachedMessages()
 			while !Task.isCancelled {
 				await self?.fetchNewMessages()
 				try? await Task.sleep(for: Self.pollInterval)
@@ -131,11 +131,11 @@ final class ChatViewController: UIViewController {
 		}
 	}
 
-	/// Shows the saved history (read off the main thread), so polling only fetches what is newer.
-	private func loadCachedMessages() async {
+	/// Shows the saved history, so polling only fetches what is newer.
+	private func loadCachedMessages() {
 		guard !didLoadCache else { return }
 		didLoadCache = true
-		let cached = await store.messages(in: chat.id)
+		let cached = store.messages(in: chat.id)
 		guard !cached.isEmpty else { return }
 
 		// Keep anything sent while the cache was loading.
@@ -244,11 +244,8 @@ final class ChatViewController: UIViewController {
 		}
 	}
 
-	/// Saves in the background; the screen never waits for the store.
 	private func persist(_ changed: [TextMessage]) {
-		let store = store
-		let chatId = chat.id
-		Task { await store.saveMessages(changed, in: chatId) }
+		store.saveMessages(changed, in: chat.id)
 	}
 
 	private func scrollToBottom(animated: Bool) {

@@ -5,9 +5,9 @@
 
 import Foundation
 
-nonisolated struct TextMessage: Hashable, Sendable {
+struct TextMessage: Hashable {
 
-	enum Status: String, Hashable, Sendable {
+	enum Status: String, Hashable {
 		case sent
 		/// Shown right away while the request is in flight.
 		case sending

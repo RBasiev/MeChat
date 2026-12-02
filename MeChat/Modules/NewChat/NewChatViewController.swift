@@ -85,10 +85,9 @@ final class NewChatViewController: UIViewController {
 		isLoading = true
 		loadError = nil
 		tableView.reloadData()
-		let store = store
 		Task {
-			// Saved contacts (read off the main thread) show while the list is refreshed.
-			let cached = await store.contacts()
+			// Saved contacts show while the list is refreshed.
+			let cached = store.contacts()
 			if allContacts.isEmpty, !cached.isEmpty {
 				allContacts = cached
 				filter(query)
@@ -96,7 +95,7 @@ final class NewChatViewController: UIViewController {
 			do {
 				let contacts = try await directory.registeredContacts()
 				allContacts = contacts
-				Task { await store.replaceContacts(contacts) }
+				store.replaceContacts(contacts)
 			} catch {
 				// With cached contacts the list stays usable; the error only shows when it is empty.
 				loadError = error

@@ -40,7 +40,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 	/// Forgets the user and their cached data, then shows sign-in.
 	private func signOut() {
 		UserStore.shared.signOut()
-		Task { await LocalStore.shared.deleteAll() }
+		LocalStore.shared.deleteAll()
 		showAuthorization()
 	}
 
