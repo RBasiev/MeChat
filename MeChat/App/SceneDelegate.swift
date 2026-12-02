@@ -19,7 +19,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 		guard let _ = (scene as? UIWindowScene) else { return }
 
 		// The storyboard has already set the chat list as root. Replace it until the user signs in.
-		if !UserStore.shared.isAuthorized {
+		if !UserStore.shared.isAuthorized || Self.resetSessionRequested {
 			signOut()
 		}
 
@@ -29,6 +29,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 			name: APIClient.sessionExpiredNotification,
 			object: nil
 		)
+	}
+
+	/// Debug only: launch with `-resetSession` to start signed out with an empty cache (used by UI tests).
+	private static var resetSessionRequested: Bool {
+		#if DEBUG
+		ProcessInfo.processInfo.arguments.contains("-resetSession")
+		#else
+		false
+		#endif
 	}
 
 	/// The backend rejected the auth token (expired after 30 days, or revoked): sign in again.

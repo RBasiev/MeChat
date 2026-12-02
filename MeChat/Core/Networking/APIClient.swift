@@ -71,6 +71,13 @@ final class APIClient {
 			request.httpBody = try JSONSerialization.data(withJSONObject: body)
 		}
 
+		#if DEBUG
+		// Launch with `-offline` to see how the app behaves without a connection.
+		if ProcessInfo.processInfo.arguments.contains("-offline") {
+			throw URLError(.notConnectedToInternet)
+		}
+		#endif
+
 		let (data, response) = try await session.data(for: request)
 		guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
 
